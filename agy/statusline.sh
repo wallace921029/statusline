@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# Antigravity CLI (agy) status line (4-5 aligned lines, truecolor, trans flag palette; argon row shown only when separate argon bucket is active):
-#   Gemini 4 Argon | high | 70 tok/s | ⎇ main | +12 -3
-#   ctx       ••••••••••  12% 117k/1.0M | cache 98%
-#   argon 7d  ━━━━━━━━━━  11% 6d 19h (Wed 14:00)
-#   gem   5h  ━━━━━━━━━━   0% 4h 57min (18:59) | 7d ━━━━━━━━━━   0% 6d  0h (Tue 11:14)
-#   3p    5h  ━━━━━━━━━━   0% 4h 57min (18:59) | 7d ━━━━━━━━━━   0% 6d 23h (Wed 13:59)
+# Antigravity CLI (agy) status line (4 aligned lines, truecolor, trans flag palette):
+#   Gemini 4 Neon | high | 70 tok/s | ⎇ main | +12 -3
+#   ctx    ••••••••••  12% 117k/1.0M | cache 98%
+#   gem 5h ━━━━━━━━━━   0% 4h 57min (18:59) | 7d ━━━━━━━━━━   0% 6d  0h (Tue 11:14)
+#   3p  5h ━━━━━━━━━━   0% 4h 57min (18:59) | 7d ━━━━━━━━━━   0% 6d 23h (Wed 13:59)
 
 export LC_TIME=C
 export LC_NUMERIC=C
@@ -54,10 +53,10 @@ human() {  # 6123 -> 6k, 1048576 -> 1.0M
   else printf '%d' "$n"; fi
 }
 
-# ctx row: 9-char prefix ("ctx      ") + 10-dot gradient bar (1 dot = 10%)
+# ctx row: 7-char prefix ("ctx    ") + 10-dot gradient bar (1 dot = 10%)
 ctx_row() {
   local pct=$1 suffix=$2 width=10 filled i col out=""
-  printf '%s%-9s%s' "$C_LABEL" "ctx" "$RST"
+  printf '%s%-7s%s' "$C_LABEL" "ctx" "$RST"
   if [ -z "$pct" ] || [ "$pct" = "null" ]; then printf '%sn/a%s' "$C_LABEL" "$RST"; return; fi
   pct=$(LC_NUMERIC=C printf '%.0f' "$pct")
   filled=$(( (pct * width + 50) / 100 )); [ "$filled" -gt "$width" ] && filled=$width
@@ -123,8 +122,6 @@ eval "$(
           " (" + ((now + $s) | strflocaltime(if is_7d then "%a %H:%M" else "%H:%M" end)) + ")"
         end
       end;
-    def active(b): if b == null or b.disabled == true then null else b end;
-    (active(.quota["gemini-argon-wtu-weekly"]) // (.quota // {} | to_entries | map(select((.key | test("argon")) and (.value.disabled != true))) | first | .value)) as $argon |
     @sh "
       raw_model=\(.model.display_name // "?")
       effort=\(.model.effort // "")
@@ -145,8 +142,6 @@ eval "$(
       gem5_rst=\(fmt_rst(.quota["gemini-5h"]; false))
       gem7_pct=\(used_pct(.quota["gemini-weekly"]))
       gem7_rst=\(fmt_rst(.quota["gemini-weekly"]; true))
-      arg7_pct=\(used_pct($argon))
-      arg7_rst=\(fmt_rst($argon; true))
       tp5_pct=\(used_pct(.quota["3p-5h"]))
       tp5_rst=\(fmt_rst(.quota["3p-5h"]; false))
       tp7_pct=\(used_pct(.quota["3p-weekly"]))
@@ -243,24 +238,16 @@ if [ $(( cur_in + cur_cache )) -gt 0 ]; then
 fi
 l2=$(ctx_row "$ctx" "$ctx_extra")
 
-# ---------- line 3 (optional): argon (only shown when a separate active argon bucket exists) ----------
-l3=""
-if [ -n "$arg7_pct" ]; then
-  l3=$(quota_seg "argon 7d " "$arg7_pct" "$arg7_rst")
-fi
-
-# ---------- line 4: gem (5h + 7d) ----------
-l4=$(printf '%s%s%s' \
-  "$(quota_seg "gem   5h " "$gem5_pct" "$gem5_rst" 1)" \
+# ---------- line 3: gem (5h + 7d) ----------
+l3=$(printf '%s%s%s' \
+  "$(quota_seg "gem 5h " "$gem5_pct" "$gem5_rst" 1)" \
   "$SEP" \
   "$(quota_seg "7d " "$gem7_pct" "$gem7_rst")")
 
-# ---------- line 5: 3p (5h + 7d) ----------
-l5=$(printf '%s%s%s' \
-  "$(quota_seg "3p    5h " "$tp5_pct" "$tp5_rst" 1)" \
+# ---------- line 4: 3p (5h + 7d) ----------
+l4=$(printf '%s%s%s' \
+  "$(quota_seg "3p  5h " "$tp5_pct" "$tp5_rst" 1)" \
   "$SEP" \
   "$(quota_seg "7d " "$tp7_pct" "$tp7_rst")")
 
-printf '%s\n%s\n' "$l1" "$l2"
-[ -n "$l3" ] && printf '%s\n' "$l3"
-printf '%s\n%s\n' "$l4" "$l5"
+printf '%s\n%s\n%s\n%s\n' "$l1" "$l2" "$l3" "$l4"
